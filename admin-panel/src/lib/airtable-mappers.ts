@@ -154,8 +154,10 @@ export function orderToFields(o: Order): Record<string, unknown> {
     "Tracking Agent to K2": o.trackingAgentToK2 || "",
     "Tracking K2 to Customer": o.trackingK2ToCustomer || "",
     "Amount Received AUD": o.amountReceived ?? null,
-    "Refund Amount AUD": o.refundAmountAud ?? 0,
-    "Refund Status": o.refundStatus || "",
+    // These optional fields are not present in every Orders base. Do not
+    // send invented defaults, which make normal saves fail on those bases.
+    ...(o.refundAmountAud !== undefined ? { "Refund Amount AUD": o.refundAmountAud } : {}),
+    ...(o.refundStatus !== undefined ? { "Refund Status": o.refundStatus } : {}),
     "Transport Cost AUD": o.transportCost ?? null,
     "Comments": o.comments || "",
     "Total Cost AUD": o.lineItems.every((li) => li.costPerUnit !== undefined)

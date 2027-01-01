@@ -40,6 +40,7 @@ export const CARRIERS = [
 ] as const;
 
 export const NAV_ITEMS = [
+  { label: "Growth OS", href: "/growth", iconKey: "Dashboard" },
   { label: "Action Centre", href: "/action-centre", iconKey: "Dashboard" },
   { label: "Approvals", href: "/approvals", iconKey: "MockupBuilder" },
   { label: "Issues & Refunds", href: "/issues", iconKey: "Invoices" },
