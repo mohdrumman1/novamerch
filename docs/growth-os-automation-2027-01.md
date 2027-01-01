@@ -92,9 +92,11 @@ against the current main branch. Review the diff first. Recommended Node 24.
    using `npx wrangler d1 migrations apply DB --remote --env=""`, then
    deploy the built Worker through the existing Cloudflare release process
    (`npm run deploy` if that is the approved production path). Review all
-   pending migrations first; use `--env staging` and isolated base IDs and
-   secrets for staging. The provided staging configuration points to the
-   same Airtable base IDs unless changed.
+   pending migrations first. Staging explicitly has no production routes or
+   Airtable IDs. Before a staging deploy, configure separate staging base IDs,
+   a read-only Airtable token for those bases, and unique admin secrets.
+   Check the dry run for the staging Worker name, staging D1 and no production
+   route. Never reuse production credentials for staging.
 5. Sign in to `/admin/growth`, refresh once, confirm source and date, inspect
    a task link, test snooze/reopen, and compare counts and costs with Airtable.
    Check the next scheduled Worker event and the displayed refresh timestamp.

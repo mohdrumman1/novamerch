@@ -38,19 +38,20 @@
     "staging": {
       "name": "novamerch-admin-staging",
       "workers_dev": true,
+      "routes": [],
       "triggers": { "crons": [] },
       "vars": {
         "ADMIN_USERNAME": "admin",
-        "AIRTABLE_BASE_ID": "appxYYtl9qnkcgUVx",
-        "AIRTABLE_LEADS_BASE_ID": "appxYYtl9qnkcgUVx",
-        "AIRTABLE_OPERATIONS_BASE_ID": "appkQYN4Gcb1pSzu1",
+        "AIRTABLE_BASE_ID": "",
+        "AIRTABLE_LEADS_BASE_ID": "",
+        "AIRTABLE_OPERATIONS_BASE_ID": "",
         "INBOUND_QUOTE_MODE": "operations",
         "AUTOMATION_ENABLED": "false",
         "GROWTH_SCHEDULE_ENABLED": "false",
         "BREVO_ENABLED": "false",
         "ORDER_LINKS_ENABLED": "false",
-        "ALLOWED_ORIGINS": "http://localhost:3000,http://localhost:3001",
-        "PUBLIC_ADMIN_ORIGIN": "http://localhost:3001"
+        "ALLOWED_ORIGINS": "",
+        "PUBLIC_ADMIN_ORIGIN": ""
       },
       "d1_databases": [
         {
