@@ -8,25 +8,34 @@
     "start": "next start --port 3001",
     "lint": "eslint",
     "test": "node --test tests/*.test.mts",
+    "test:smoke": "node scripts/smoke-growth.mjs",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy"
   },
   "dependencies": {
-    "next": "^16.2.6",
+    "next": "16.5.3",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",
-    "@opennextjs/cloudflare": "^1.19.11",
+    "@opennextjs/cloudflare": "1.21.2",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "^16.2.6",
+    "eslint-config-next": "16.5.3",
     "tailwindcss": "^4",
     "typescript": "^5",
-    "wrangler": "^4.95.0"
+    "wrangler": "4.177.0"
+  },
+  "overrides": {
+    "source-map-js": "1.2.2",
+    "baseline-browser-mapping": "2.11.46",
+    "brace-expansion@^1": "1.1.21",
+    "ws@^8": "8.23.4",
+    "terser@^5": "5.51.3",
+    "glob@^14": "15.0.14"
   }
 }

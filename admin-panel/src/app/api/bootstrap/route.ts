@@ -6,6 +6,7 @@ import {
   recordToSupplierOrder,
 } from "@/lib/airtable-mappers";
 
+export const dynamic = "force-dynamic";
 export async function GET() {
   type BootstrapRecord = Parameters<typeof recordToCustomer>[0];
   type BootstrapSource = {
@@ -23,9 +24,13 @@ export async function GET() {
     { key: "supplierOrders", table: "Supplier Orders", mapper: recordToSupplierOrder },
   ];
 
-  const results = await Promise.allSettled(
-    sources.map(({ table }) => listRecords(table)),
-  );
+  // Airtable limits requests per base; avoid a burst of six parallel reads.
+  const results: PromiseSettledResult<BootstrapRecord[]>[] = [];
+  for (const { table } of sources) {
+    try { results.push({ status: "fulfilled", value: await listRecords(table) }); }
+    catch (reason) { results.push({ status: "rejected", reason }); }
+    await new Promise((resolve) => setTimeout(resolve, 230));
+  }
 
   const payload: Record<string, unknown> = {};
   const issues: string[] = [];

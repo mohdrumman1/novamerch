@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "novamerch-admin",
-  "main": ".open-next/worker.js",
+  "main": "./custom-worker.mjs",
   "compatibility_date": "2026-05-27",
   "compatibility_flags": ["nodejs_compat"],
   "assets": {
@@ -9,6 +9,7 @@
     "binding": "ASSETS"
   },
   "workers_dev": true,
+  "triggers": { "crons": ["0 */2 * * *"] },
   "observability": {
     "enabled": true
   },
@@ -19,6 +20,7 @@
     "AIRTABLE_OPERATIONS_BASE_ID": "appkQYN4Gcb1pSzu1",
     "INBOUND_QUOTE_MODE": "legacy",
     "AUTOMATION_ENABLED": "false",
+    "GROWTH_SCHEDULE_ENABLED": "true",
     "BREVO_ENABLED": "false",
     "ORDER_LINKS_ENABLED": "false",
     "ALLOWED_ORIGINS": "https://novamerchau.com",
@@ -36,6 +38,7 @@
     "staging": {
       "name": "novamerch-admin-staging",
       "workers_dev": true,
+      "triggers": { "crons": [] },
       "vars": {
         "ADMIN_USERNAME": "admin",
         "AIRTABLE_BASE_ID": "appxYYtl9qnkcgUVx",
@@ -43,6 +46,7 @@
         "AIRTABLE_OPERATIONS_BASE_ID": "appkQYN4Gcb1pSzu1",
         "INBOUND_QUOTE_MODE": "operations",
         "AUTOMATION_ENABLED": "false",
+        "GROWTH_SCHEDULE_ENABLED": "false",
         "BREVO_ENABLED": "false",
         "ORDER_LINKS_ENABLED": "false",
         "ALLOWED_ORIGINS": "http://localhost:3000,http://localhost:3001",

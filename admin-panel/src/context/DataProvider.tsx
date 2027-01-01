@@ -20,7 +20,6 @@ const baseState: AppState = {
 
 const LOCAL_GOODS_KEY = "novamerch-goods-v1";
 const LOCAL_SETTINGS_KEY = "novamerch-settings-v1";
-const LOCAL_SUPPLIER_ORDERS_KEY = "novamerch-supplier-orders-v1";
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 function apiPath(path: string): string {
@@ -58,7 +57,7 @@ type Action =
   | { type: "DELETE_SUPPLIER_ORDER"; id: string }
   | { type: "UPDATE_SETTINGS"; payload: Partial<AppSettings> }
   | { type: "SET_GOODS"; payload: Good[] }
-  | { type: "HYDRATE_REMOTE"; customers: Customer[]; quotes: Quote[]; orders: Order[]; invoices: Invoice[]; shipments: Shipment[]; supplierOrders: SupplierOrder[] };
+  | { type: "HYDRATE_REMOTE"; customers: Customer[]; quotes: Quote[]; orders: Order[]; invoices: Invoice[]; shipments: Shipment[]; supplierOrders: SupplierOrder[]; issues?: string[] };
 
 function reducer(state: AppState, action: Action): AppState {
   switch (action.type) {
@@ -92,12 +91,12 @@ function reducer(state: AppState, action: Action): AppState {
     case "UPDATE_SETTINGS": return { ...state, settings: { ...state.settings, ...action.payload } };
     case "HYDRATE_REMOTE": return {
       ...state,
-      customers: action.customers,
-      quotes: action.quotes,
-      orders: action.orders,
-      invoices: action.invoices,
-      shipments: action.shipments,
-      supplierOrders: action.supplierOrders,
+      customers: action.issues?.includes("Customers") ? state.customers : action.customers,
+      quotes: action.issues?.includes("Quotes") ? state.quotes : action.quotes,
+      orders: action.issues?.includes("Orders") ? state.orders : action.orders,
+      invoices: action.issues?.includes("Invoices") ? state.invoices : action.invoices,
+      shipments: action.issues?.includes("Shipments") ? state.shipments : action.shipments,
+      supplierOrders: action.issues?.includes("Supplier Orders") ? state.supplierOrders : action.supplierOrders,
     };
     default: return state;
   }
@@ -105,20 +104,31 @@ function reducer(state: AppState, action: Action): AppState {
 
 // ─── API helpers ─────────────────────────────────────────────────────────────
 
+// Avoid replacing optimistic edits with a stale background read.
+let pendingWrites = 0;
+let writeEpoch = 0;
+async function writeFetch(input: string, init: RequestInit): Promise<Response> {
+  pendingWrites++;
+  writeEpoch++;
+  try { return await fetch(input, init); }
+  finally { pendingWrites--; }
+}
+
+
 async function post<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(apiPath(path), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const res = await writeFetch(apiPath(path), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   if (!res.ok) throw new Error(await res.text());
   return res.json() as Promise<T>;
 }
 
 async function patch<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(apiPath(path), { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const res = await writeFetch(apiPath(path), { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   if (!res.ok) throw new Error(await res.text());
   return res.json() as Promise<T>;
 }
 
 async function del(path: string): Promise<void> {
-  const res = await fetch(apiPath(path), { method: "DELETE" });
+  const res = await writeFetch(apiPath(path), { method: "DELETE" });
   if (!res.ok) throw new Error(await res.text());
 }
 
@@ -165,7 +175,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(reducer, baseState);
   const [loading, setLoading] = React.useState(true);
   const [loadError, setLoadError] = React.useState<string | null>(null);
-  const fetched = useRef(false);
+  const lastSync = useRef(0);
 
   // Load goods + settings from localStorage on mount
   useEffect(() => {
@@ -191,55 +201,51 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     } catch { /* ignore */ }
   }, [state.goods, state.settings, loading]);
 
-  // Fetch all CRM data from Airtable on mount
+  // Refresh operational pages while visible. Preserve last good data on errors
+  // and never overwrite an edit while a write is in flight.
   useEffect(() => {
-    if (pathname === "/login") {
-      setLoading(false);
-      return;
-    }
-    if (fetched.current) return;
-    fetched.current = true;
-    fetch(apiPath("/api/bootstrap"))
-      .then(async (r) => {
-        if (!r.ok) throw new Error(`Admin data request failed (${r.status})`);
-        return r.json();
-      })
-      .then((data: {
-        customers?: Customer[];
-        quotes?: Quote[];
-        orders?: Order[];
-        invoices?: Invoice[];
-        shipments?: Shipment[];
-        supplierOrders?: SupplierOrder[];
-        issues?: string[];
-      }) => {
-        const customers = Array.isArray(data.customers) ? data.customers : [];
-        const quotes = Array.isArray(data.quotes) ? data.quotes : [];
-        const orders = Array.isArray(data.orders) ? data.orders : [];
-        const invoices = Array.isArray(data.invoices) ? data.invoices : [];
-        const shipments = Array.isArray(data.shipments) ? data.shipments : [];
-        const supplierOrders = Array.isArray(data.supplierOrders) ? data.supplierOrders : [];
+    // Growth has its own D1-backed refresh; avoid a competing operations read.
+    if (pathname === "/login" || pathname === "/growth") { setLoading(false); return; }
+    let stopped = false;
+    let inFlight = false;
+    async function sync(force = false) {
+      if (stopped || inFlight || pendingWrites || document.visibilityState === "hidden") return;
+      if (!force && Date.now() - lastSync.current < 30000) return;
+      inFlight = true;
+      lastSync.current = Date.now();
+      const epoch = writeEpoch;
+      try {
+        const response = await fetch(apiPath("/api/bootstrap"), { cache: "no-store" });
+        if (!response.ok) throw new Error("Admin data request failed (" + response.status + ")");
+        const data = await response.json() as {
+          customers?: Customer[]; quotes?: Quote[]; orders?: Order[]; invoices?: Invoice[];
+          shipments?: Shipment[]; supplierOrders?: SupplierOrder[]; issues?: string[];
+        };
+        if (stopped || epoch !== writeEpoch || pendingWrites) return;
         dispatch({
           type: "HYDRATE_REMOTE",
-          customers,
-          quotes,
-          orders,
-          invoices,
-          shipments,
-          supplierOrders,
+          customers: Array.isArray(data.customers) ? data.customers : [],
+          quotes: Array.isArray(data.quotes) ? data.quotes : [],
+          orders: Array.isArray(data.orders) ? data.orders : [],
+          invoices: Array.isArray(data.invoices) ? data.invoices : [],
+          shipments: Array.isArray(data.shipments) ? data.shipments : [],
+          supplierOrders: Array.isArray(data.supplierOrders) ? data.supplierOrders : [],
+          issues: data.issues,
         });
-        if (!data.issues?.includes("Supplier Orders")) {
-          localStorage.removeItem(LOCAL_SUPPLIER_ORDERS_KEY);
-        }
-        if (data.issues?.length) {
-          setLoadError(`Could not load: ${data.issues.join(", ")}`);
-        }
-        setLoading(false);
-      })
-      .catch((error: unknown) => {
-        setLoadError(error instanceof Error ? error.message : "Could not load admin data");
-        setLoading(false);
-      });
+        setLoadError(data.issues?.length ? "Could not refresh: " + data.issues.join(", ") : null);
+      } catch (error) {
+        if (!stopped) setLoadError(error instanceof Error ? error.message : "Could not load admin data");
+      } finally {
+        if (!stopped) setLoading(false);
+        inFlight = false;
+      }
+    }
+    void sync(lastSync.current === 0);
+    const timer = window.setInterval(() => void sync(true), 300000);
+    const onFocus = () => { if (document.visibilityState === "visible") void sync(); };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
+    return () => { stopped = true; clearInterval(timer); window.removeEventListener("focus", onFocus); document.removeEventListener("visibilitychange", onFocus); };
   }, [pathname]);
 
   // ─── CRUD ─────────────────────────────────────────────────────────────────
