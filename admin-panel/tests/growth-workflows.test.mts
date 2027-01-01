@@ -79,6 +79,21 @@ test("Sydney schedule accounts for daylight saving and HTTP mutations require sa
   assert.equal(isSameOrigin(new Request("https://example.com/admin/api/growth")), false);
 });
 
+test("growth mutations accept only the configured public origin behind a proxy", () => {
+  const target = "https://novamerch-admin.rumman-formaai.workers.dev/admin/api/growth";
+  const request = (origin: string, forwardedHost = "novamerchau.com") => new Request(target, {
+    headers: { origin, "x-forwarded-host": forwardedHost },
+  });
+  assert.equal(isSameOrigin(request("https://novamerchau.com"), "https://novamerchau.com"), true);
+  assert.equal(isSameOrigin(request("https://novamerch-admin.rumman-formaai.workers.dev"), ""), true);
+  for (const origin of ["https://evil.example", "https://novamerchau.com.evil.example", "http://novamerchau.com", "null", "https://novamerchau.com/path"]) {
+    assert.equal(isSameOrigin(request(origin), "https://novamerchau.com"), false, origin);
+  }
+  assert.equal(isSameOrigin(request("https://novamerchau.com"), ""), false);
+  assert.equal(isSameOrigin(request("https://novamerchau.com"), "http://novamerchau.com"), false);
+  assert.equal(isSameOrigin(request("https://novamerchau.com"), "https://novamerchau.com/path"), false);
+});
+
 function testDb(failAudit = false): GrowthDb {
   const db = new DatabaseSync(":memory:");
   db.exec(readFileSync(new URL("../migrations/0004_growth_os.sql", import.meta.url), "utf8"));

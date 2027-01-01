@@ -17,7 +17,7 @@ const port = await new Promise((resolve, reject) => {
 const origin = "http://127.0.0.1:" + port;
 const child = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", String(port)], {
   env: { ...process.env, ADMIN_USERNAME: "smoke", ADMIN_PASSWORD: "local-test-only",
-    ADMIN_SESSION_SECRET: "local-test-only", PUBLIC_ADMIN_ORIGIN: "", AIRTABLE_API_KEY: "",
+    ADMIN_SESSION_SECRET: "local-test-only", PUBLIC_ADMIN_ORIGIN: "https://novamerchau.com", AIRTABLE_API_KEY: "",
     AIRTABLE_BASE_ID: "", AIRTABLE_LEADS_BASE_ID: "", AIRTABLE_OPERATIONS_BASE_ID: "" },
   stdio: ["ignore", "pipe", "pipe"],
 });
@@ -60,7 +60,13 @@ try {
   assert.equal(crossOrigin.status, 403);
   const noOrigin = await fetch(origin + "/admin/api/growth/refresh", { method: "POST", headers: { cookie } });
   assert.equal(noOrigin.status, 403);
-  console.log("Growth HTTP smoke: auth, page, missing binding and CSRF checks passed.");
+  // A proxy may preserve the browser's public Origin while changing the
+  // upstream request URL. This must reach the handler, not fail CSRF.
+  const publicOrigin = await fetch(origin + "/admin/api/growth/refresh", {
+    method: "POST", headers: { cookie, origin: "https://novamerchau.com" },
+  });
+  assert.equal(publicOrigin.status, 503, "Trusted public origin must reach the missing-D1 check");
+  console.log("Growth HTTP smoke: auth, page, missing binding and proxy CSRF checks passed.");
 } finally {
   child.kill("SIGTERM");
 }
